@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#0f172a;color:white;margin:0;padding:20px}
+.box{max-width:800px;margin:auto}
+h1{color:#38bdf8}
+.card{background:#1e293b;padding:16px;border-radius:12px;margin-top:14px}
+button{background:#38bdf8;border:none;padding:12px;border-radius:9px;font-weight:bold;width:100%;margin-top:10px}
+input{width:100%;padding:12px;margin-top:8px;border-radius:9px;border:none;box-sizing:border-box}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>Admin Dashboard</h1>
+
+<div class="card" id="loginBox">
+<h2>Admin Login</h2>
+<input id="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p id="loginMsg"></p>
+</div>
+
+<div id="orders"></div>
+</div>
+
+<script>
+const supabaseUrl = "https://azvcdibawvbhqgsbbkhx.supabase.co";
+const supabaseKey = "sb_publishable_g6oJ19Ajjc4i20BVulKcMA_2u2MdP9C";
+const db = supabase.createClient(supabaseUrl, supabaseKey);
+
+async function login(){
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const { error } = await db.auth.signInWithPassword({ email, password });
+
+  if(error){
+    document.getElementById("loginMsg").innerText = "Login failed: " + error.message;
+    return;
+  }
+
+  document.getElementById("loginBox").style.display = "none";
+  loadOrders();
+}
+
+async function loadOrders(){
+  const { data, error } = await db
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if(error){
+    document.getElementById("orders").innerHTML = "Error: " + error.message;
+    return;
+  }
+
+  document.getElementById("orders").innerHTML =
+    "<h2>Orders (" + data.length + ")</h2>" +
+    data.map(o => `
+      <div class="card">
+        <h3>${o.product_name} x${o.quantity}</h3>
+        <p>Customer: ${o.customer_name} (${o.customer_email})</p>
+        <p>Total: R${o.total}</p>
+        <p>Status: <b>${o.status}</b></p>
+        <button onclick="completeOrder(${o.id})">Mark Completed</button>
+      </div>
+    `).join("");
+}
+
+async function completeOrder(id){
+  const { error } = await db
+    .from("orders")
+    .update({ status: "completed" })
+    .eq("id", id);
+
+  if(error) alert("Update failed: " + error.message);
+  loadOrders();
+}
+</script>
+</body>
+</html>

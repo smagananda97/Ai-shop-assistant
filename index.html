@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Shop Assistant</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#0f172a;color:white;margin:0;padding:20px}
+.box{max-width:800px;margin:auto}
+h1{color:#38bdf8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#1e293b;padding:16px;border-radius:12px;margin-top:14px}
+.price{color:#38bdf8;font-size:22px;font-weight:bold}
+button{background:#38bdf8;border:none;padding:12px;border-radius:9px;font-weight:bold;width:100%;margin-top:10px}
+input{width:100%;padding:12px;margin-top:8px;border-radius:9px;border:none;box-sizing:border-box}
+#chat{height:180px;overflow-y:auto;background:#020617;padding:12px;border-radius:10px;line-height:1.5}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>AI Shop Assistant</h1>
+<p>Small online store with live products, checkout and customer support.</p>
+
+<div id="products" class="grid">Loading products...</div>
+
+<div class="card">
+<h2>Checkout</h2>
+<p id="selected">Select a product above.</p>
+<input id="name" placeholder="Your name">
+<input id="email" placeholder="Your email">
+<input id="qty" type="number" value="1" min="1">
+<button onclick="placeOrder()">Place Order</button>
+<p id="orderMsg"></p>
+</div>
+
+<div class="card">
+<h2>Ask the Assistant</h2>
+<div id="chat">Assistant: Hi, ask me about prices, delivery, returns or stock.</div>
+<input id="question" placeholder="Example: How much are headphones?">
+<button onclick="askAssistant()">Ask</button>
+</div>
+</div>
+
+<script>
+const supabaseUrl = "https://azvcdibawvbhqgsbbkhx.supabase.co";
+const supabaseKey = "sb_publishable_g6oJ19Ajjc4i20BVulKcMA_2u2MdP9C";
+const db = supabase.createClient(supabaseUrl, supabaseKey);
+
+let products = [];
+let selectedProduct = null;
+
+async function loadProducts(){
+  const { data, error } = await db.from("products").select("*").order("id");
+  if(error){
+    document.getElementById("products").innerHTML = "Error loading products: " + error.message;
+    return;
+  }
+  products = data;
+  document.getElementById("products").innerHTML = data.map(p => `
+    <div class="card">
+      <h3>${p.name}</h3>
+      <p>${p.description}</p>
+      <p class="price">R${p.price}</p>
+      <p>Stock: ${p.stock}</p>
+      <button onclick="selectProduct(${p.id})">Buy This</button>
+    </div>
+  `).join("");
+}
+
+function selectProduct(id){
+  selectedProduct = products.find(p => p.id === id);
+  document.getElementById("selected").innerText =
+    "Selected: " + selectedProduct.name + " - R" + selectedProduct.price;
+}
+
+async function placeOrder(){
+  const name = document.getElementById("name").value;
+  const email = document.getElementById("email").value;
+  const qty = Number(document.getElementById("qty").value);
+
+  if(!selectedProduct || !name || !email){
+    document.getElementById("orderMsg").innerText = "Select a product and fill in your name and email.";
+    return;
+  }
+
+  const total = selectedProduct.price * qty;
+
+  const { error } = await db.from("orders").insert({
+    customer_name: name,
+    customer_email: email,
+    product_name: selectedProduct.name,
+    quantity: qty,
+    total: total
+  });
+
+  document.getElementById("orderMsg").innerText = error
+    ? "Order failed: " + error.message
+    : "Order placed successfully. Total: R" + total;
+}
+
+function askAssistant(){
+  const q = document.getElementById("question").value.toLowerCase();
+  let answer = "I can help with product prices, stock, delivery and returns.";
+
+  const found = products.find(p =>
+    q.includes(p.name.toLowerCase().split(" ")[1] || p.name.toLowerCase()) ||
+    q.includes(p.name.toLowerCase())
+  );
+
+  if(q.includes("delivery")){
+    answer = "Delivery takes 2 to 4 working days in Gauteng and costs R60. Orders over R500 get free delivery.";
+  } else if(q.includes("return")){
+    answer = "You can return unused items within 14 days with your order email.";
+  } else if(found){
+    answer = found.name + " costs R" + found.price + " and we have " + found.stock + " in stock.";
+  } else if(q.includes("price") || q.includes("cost")){
+    answer = "Our prices are: " + products.map(p => p.name + " R" + p.price).join(", ");
+  }
+
+  document.getElementById("chat").innerHTML +=
+    "<br><br>You: " + q + "<br>Assistant: " + answer;
+}
+
+loadProducts();
+</script>
+</body>
+</html>
